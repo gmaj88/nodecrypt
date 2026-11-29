@@ -2,6 +2,7 @@ import { generateClientId, encryptMessage, decryptMessage, logEvent, isString, i
 import { upsertDevice, markDeviceOffline, notifyOfflineDevices, readNotifyLog, removeDevice, listAllDevices, purgeDevices, debugPush, debugTaskDetail } from './push.js';
 import { getVoiceTurnIceServers } from './voiceTurn.js';
 import { APP_VERSION, APP_ORIGIN } from './appVersion.js';
+import { handleAgnesRequest } from './agnes-proxy.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -65,6 +66,12 @@ export default {
       }), {
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
       });
+    }
+
+    // Agnes AI 代理：必须在通用 /api/ stub 之前，否则会返回 {ok:true}
+    // Agnes AI proxy: must sit before the generic /api/ stub
+    if (url.pathname === '/api/agnes' || url.pathname.startsWith('/api/agnes/')) {
+      return handleAgnesRequest(request, env);
     }
 
     // 处理API请求
