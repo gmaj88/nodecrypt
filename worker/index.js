@@ -68,8 +68,8 @@ export default {
       });
     }
 
-    // Agnes AI 代理：必须在通用 /api/ stub 之前，否则会返回 {ok:true}
-    // Agnes AI proxy: must sit before the generic /api/ stub
+    // AI 代理：必须在通用 /api/ stub 之前，否则会返回 {ok:true}
+    // AI proxy: must sit before the generic /api/ stub
     if (url.pathname === '/api/agnes' || url.pathname.startsWith('/api/agnes/')) {
       return handleAgnesRequest(request, env);
     }

@@ -3,6 +3,15 @@ main = "worker/index.js"
 compatibility_date = "2024-09-23"
 compatibility_flags = ["nodejs_compat"]
 
+# AI 代理统一上游配置（Key 请使用 wrangler secret put AI_UPSTREAM_API_KEY）
+[vars]
+AI_UPSTREAM_BASE_URL = "https://token.sensenova.cn"
+AI_UPSTREAM_PATH_PREFIX = "/v1"
+AI_CHAT_MODEL = "sensenova-6.8-flash-lite"
+AI_IMAGE_MODEL = "sensenova-u1.6-lite"
+AI_VIDEO_MODEL = ""
+AI_ALLOW_CLIENT_KEY = "false"
+
 # 配置静态资源
 [assets]
 directory = "./dist"

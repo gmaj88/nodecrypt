@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agnes AI Studio</title>
+<style>
+/* ── Reset & Base ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #0f1117; color: #e1e4e8; min-height: 100vh; }
+
+/* ── Layout ── */
+.app-header { background: #161b22; border-bottom: 1px solid #30363d; padding: 12px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.app-header h1 { font-size: 18px; font-weight: 600; color: #f0f6fc; white-space: nowrap; }
+.app-header .api-key-row { display: flex; flex: 1; gap: 8px; min-width: 280px; }
+.app-header input[type="password"] { flex: 1; padding: 6px 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #e1e4e8; font-size: 13px; outline: none; }
+.app-header input[type="password"]:focus { border-color: #58a6ff; }
+.app-header .hint { font-size: 11px; color: #8b949e; align-self: center; white-space: nowrap; }
+
+/* ── Tabs ── */
+.tab-bar { display: flex; background: #161b22; border-bottom: 1px solid #30363d; padding: 0 16px; gap: 0; overflow-x: auto; }
+.tab-btn { padding: 10px 20px; background: none; border: none; color: #8b949e; font-size: 14px; cursor: pointer; border-bottom: 2px solid transparent; transition: all .15s; white-space: nowrap; }
+.tab-btn:hover { color: #f0f6fc; background: #1c2128; }
+.tab-btn.active { color: #f0f6fc; border-bottom-color: #58a6ff; }
+
+/* ── Content ── */
+.tab-content { display: none; padding: 24px; max-width: 1200px; margin: 0 auto; }
+.tab-content.active { display: block; }
+
+/* ── Cards ── */
+.card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+.card h3 { font-size: 14px; font-weight: 600; color: #f0f6fc; margin-bottom: 12px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.col { flex: 1; min-width: 240px; }
+
+/* ── Form elements ── */
+label { display: block; font-size: 12px; color: #8b949e; margin-bottom: 4px; }
+textarea, input[type="text"], select { width: 100%; padding: 8px 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #e1e4e8; font-size: 13px; outline: none; font-family: inherit; }
+textarea:focus, input[type="text"]:focus, select:focus { border-color: #58a6ff; }
+textarea { resize: vertical; min-height: 80px; }
+select { cursor: pointer; }
+.form-group { margin-bottom: 12px; }
+
+/* ── Buttons ── */
+.btn { padding: 8px 20px; border: none; border-radius: 6px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 6px; }
+.btn-primary { background: #238636; color: #fff; }
+.btn-primary:hover { background: #2ea043; }
+.btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+.btn-secondary { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; }
+.btn-secondary:hover { background: #30363d; }
+
+/* ── Image upload ── */
+.img-upload-area { border: 2px dashed #30363d; border-radius: 8px; padding: 16px; text-align: center; cursor: pointer; transition: all .15s; min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: #0d1117; }
+.img-upload-area:hover { border-color: #58a6ff; background: #161b22; }
+.img-upload-area.has-image { border-style: solid; padding: 4px; }
+.img-upload-area img { max-width: 100%; max-height: 200px; border-radius: 4px; }
+.img-upload-area .placeholder { color: #8b949e; font-size: 12px; }
+.img-upload-row { display: flex; gap: 12px; }
+.img-upload-row .img-upload-area { flex: 1; min-width: 0; }
+
+/* ── Result ── */
+.result-area { margin-top: 12px; }
+.result-area img { max-width: 100%; max-height: 500px; border-radius: 8px; border: 1px solid #30363d; }
+.result-area .status { padding: 8px 12px; border-radius: 6px; font-size: 13px; margin-top: 8px; background: #0d1117; border: 1px solid #30363d; word-break: break-all; }
+.result-area .status.error { border-color: #da3633; color: #f87171; }
+.result-area .status.success { border-color: #238636; color: #7ee787; }
+.result-area .status.loading { border-color: #58a6ff; color: #79c0ff; }
+
+/* ── Chat (text tab) ── */
+.chat-box { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; height: 400px; overflow-y: auto; padding: 16px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px; }
+.chat-msg { max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; }
+.chat-msg.user { align-self: flex-end; background: #1f6feb; border-bottom-right-radius: 4px; }
+.chat-msg.assistant { align-self: flex-start; background: #21262d; border-bottom-left-radius: 4px; border: 1px solid #30363d; }
+.chat-msg .role-label { font-size: 10px; font-weight: 600; text-transform: uppercase; margin-bottom: 4px; opacity: .7; }
+.chat-msg img { max-width: 200px; border-radius: 6px; margin-top: 6px; border: 1px solid #30363d; display: block; }
+.chat-input-row { display: flex; gap: 8px; }
+.chat-input-row textarea { flex: 1; min-height: 44px; max-height: 120px; }
+.chat-input-row .btn { align-self: flex-end; }
+
+/* ── Video poll ── */
+.video-progress { display: none; padding: 16px; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; margin-top: 12px; text-align: center; }
+.video-progress.active { display: block; }
+.video-progress .spinner { display: inline-block; width: 24px; height: 24px; border: 3px solid #30363d; border-top-color: #58a6ff; border-radius: 50%; animation: spin .8s linear infinite; margin-bottom: 8px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Responsive ── */
+@media (max-width: 640px) {
+  .row { flex-direction: column; }
+  .img-upload-row { flex-direction: column; }
+  .app-header { flex-direction: column; align-items: stretch; }
+  .app-header .api-key-row { min-width: 0; }
+  .tab-btn { padding: 8px 12px; font-size: 13px; }
+  .tab-content { padding: 12px; }
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="app-header">
+  <h1>🧪 AI 代理测试台</h1>
+  <div class="api-key-row">
+    <input type="password" id="apiKey" placeholder="API Key（默认忽略，使用服务端 Key）" spellcheck="false">
+    <span class="hint">默认使用服务端 Key；仅 AI_ALLOW_CLIENT_KEY=true 时此输入生效</span>
+  </div>
+</header>
+
+<!-- Tab Bar -->
+<nav class="tab-bar" id="tabBar">
+  <button class="tab-btn active" data-tab="text">💬 文本 / 识图</button>
+  <button class="tab-btn" data-tab="image">🖼️ 图像生成</button>
+  <button class="tab-btn" data-tab="video">🎬 视频生成</button>
+</nav>
+
+<!-- ──────── Tab: Text ──────── -->
+<div class="tab-content active" id="tab-text">
+  <div class="card">
+    <h3>💬 文本 / 识图（模型由服务端配置）</h3>
+    <p style="font-size:12px;color:#8b949e;margin-bottom:12px;">支持文本对话，也支持上传图片让 AI 识别内容。聊天模型以 Worker 的 AI_CHAT_MODEL 为准。</p>
+    <div class="chat-box" id="chatBox">
+      <div class="chat-msg assistant">
+        <div class="role-label">Assistant</div>
+        你好！我是 AI 助手，可以问我问题，或上传图片让我识别内容。
+      </div>
+    </div>
+    <div class="chat-input-row">
+      <textarea id="chatInput" placeholder="输入消息…按 Enter 发送" rows="1"></textarea>
+      <label class="btn btn-secondary" style="cursor:pointer;margin:0;">
+        📎
+        <input type="file" id="chatImageInput" accept="image/*" style="display:none">
+      </label>
+      <button class="btn btn-primary" id="chatSendBtn">发送</button>
+    </div>
+  </div>
+</div>
+
+<!-- ──────── Tab: Image ──────── -->
+<div class="tab-content" id="tab-image">
+  <div class="row">
+    <div class="col">
+      <div class="card">
+        <h3>📝 提示词</h3>
+        <div class="form-group">
+          <label for="imgPrompt">描述你想要的图片 (Prompt)</label>
+          <textarea id="imgPrompt" placeholder="例如：一只赛博风格的卡通袋鼠，霓虹灯光，未来城市背景…" rows="4"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="imgSize">输出尺寸</label>
+          <select id="imgSize">
+            <option value="1024x1024">1024×1024</option>
+            <option value="1024x768">1024×768</option>
+            <option value="768x1024">768×1024</option>
+            <option value="1280x768">1280×768</option>
+            <option value="768x1280">768×1280</option>
+            <option value="2048x2048">2048×2048 (2K)</option>
+            <option value="2720x1536">2720×1536 (2K 16:9)</option>
+            <option value="1536x2720">1536×2720 (2K 9:16)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🖼️ 参考图片（可选）</h3>
+        <p style="font-size:12px;color:#8b949e;margin-bottom:8px;">不上传 = 文生图 | 上传1张 = 图生图编辑 | 上传2张 = 双图融合</p>
+        <div class="img-upload-row">
+          <div class="img-upload-area" id="imgUpload1" onclick="document.getElementById('imgFile1').click()">
+            <div class="placeholder" id="imgPlaceholder1">点击上传 图片 1</div>
+            <input type="file" id="imgFile1" accept="image/*" style="display:none">
+          </div>
+          <div class="img-upload-area" id="imgUpload2" onclick="document.getElementById('imgFile2').click()">
+            <div class="placeholder" id="imgPlaceholder2">点击上传 图片 2<br><small>（融合用，可选）</small></div>
+            <input type="file" id="imgFile2" accept="image/*" style="display:none">
+          </div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="imgGenBtn" style="width:100%">✨ 生成图片</button>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <h3>✨ 生成结果</h3>
+        <div class="result-area" id="imgResult">
+          <div class="status">等待生成…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ──────── Tab: Video ──────── -->
+<div class="tab-content" id="tab-video">
+  <div class="row">
+    <div class="col">
+      <div class="card">
+        <h3>🎬 视频生成</h3>
+        <div class="form-group">
+          <label for="vidMode">生成模式</label>
+          <select id="vidMode">
+            <option value="text-to-video">文生视频 (Text-to-Video)</option>
+            <option value="image-to-video">图生视频 (Image-to-Video)</option>
+            <option value="multi-image">多图视频 (Multi-Image)</option>
+            <option value="keyframes">关键帧动画 (Keyframes)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="vidPrompt">描述视频内容 (Prompt)</label>
+          <textarea id="vidPrompt" placeholder="描述视频场景、运镜、氛围…" rows="4"></textarea>
+        </div>
+        <div id="vidImageSection">
+          <div class="form-group">
+            <label>参考图片</label>
+            <div class="img-upload-row">
+              <div class="img-upload-area" id="vidUpload1" onclick="document.getElementById('vidFile1').click()">
+                <div class="placeholder" id="vidPlaceholder1">图片 1</div>
+                <input type="file" id="vidFile1" accept="image/*" style="display:none">
+              </div>
+              <div class="img-upload-area" id="vidUpload2" onclick="document.getElementById('vidFile2').click()">
+                <div class="placeholder" id="vidPlaceholder2">图片 2<br><small>（多图/关键帧用）</small></div>
+                <input type="file" id="vidFile2" accept="image/*" style="display:none">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="vidGenBtn" style="width:100%">🎬 生成视频</button>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <h3>✨ 生成结果</h3>
+        <div class="result-area" id="vidResult">
+          <div class="status">等待生成…</div>
+        </div>
+        <div class="video-progress" id="vidProgress">
+          <div class="spinner"></div>
+          <div>视频生成中…（可能需要 1-5 分钟）</div>
+          <div style="font-size:12px;color:#8b949e;margin-top:4px;" id="vidStatusText">任务已提交，轮询中…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  Agnes AI Studio - Frontend JavaScript
+// ═══════════════════════════════════════════════════════════
+
+// ── Config ──
+const API_BASE = window.location.origin + '/api/agnes';
+
+let proxyConfig = null;
+
+async function loadProxyConfig() {
+  try {
+    const resp = await fetch(`${API_BASE}/config`, { cache: 'no-store' });
+    if (!resp.ok) return;
+    proxyConfig = await resp.json();
+  } catch (err) {
+    console.warn('读取代理配置失败:', err);
+  }
+}
+
+const proxyConfigPromise = loadProxyConfig();
+
+function configuredModel(kind, fallback = '') {
+  const list = proxyConfig && proxyConfig.models && proxyConfig.models[kind];
+  return (list && list[0] && list[0].id) || fallback;
+}
+
+function getApiKey() {
+  const key = document.getElementById('apiKey').value.trim();
+  return key || null; // null = use server-side configured key
+}
+
+function apiHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  const key = getApiKey();
+  if (key) headers['X-Api-Key'] = key;
+  return headers;
+}
+
+// ── Toast / Status helpers ──
+function setStatus(el, msg, type = '') {
+  el.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = `status ${type}`;
+  div.textContent = msg;
+  el.appendChild(div);
+}
+
+function setLoading(el, msg = '处理中…') {
+  el.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = 'status loading';
+  div.textContent = `⏳ ${msg}`;
+  el.appendChild(div);
+}
+
+// ── Utility: file to base64 ──
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// ── Tab switching ──
+document.getElementById('tabBar').addEventListener('click', (e) => {
+  const btn = e.target.closest('.tab-btn');
+  if (!btn) return;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+});
+
+// ── Image upload preview helper ──
+function setupImageUpload(areaId, placeholderId, fileInputId, maxFiles = 1) {
+  const area = document.getElementById(areaId);
+  const placeholder = document.getElementById(placeholderId);
+  const input = document.getElementById(fileInputId);
+  let preview = null;
+
+  input.addEventListener('change', () => {
+    const file = input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      if (!preview) {
+        preview = document.createElement('img');
+        area.appendChild(preview);
+      }
+      preview.src = e.target.result;
+      preview.style.display = 'block';
+      placeholder.style.display = 'none';
+      area.classList.add('has-image');
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // Allow click on the area to re-trigger file picker even when image is shown
+  area.addEventListener('click', (e) => {
+    if (e.target === area || e.target === placeholder || e.target === preview) {
+      input.click();
+    }
+  });
+
+  return input;
+}
+
+// Setup image uploads
+setupImageUpload('imgUpload1', 'imgPlaceholder1', 'imgFile1');
+setupImageUpload('imgUpload2', 'imgPlaceholder2', 'imgFile2');
+setupImageUpload('vidUpload1', 'vidPlaceholder1', 'vidFile1');
+setupImageUpload('vidUpload2', 'vidPlaceholder2', 'vidFile2');
+
+// ═══════════════════════════════════════════════════════════
+//  TAB 1: TEXT / VISION
+// ═══════════════════════════════════════════════════════════
+
+const chatBox = document.getElementById('chatBox');
+const chatInput = document.getElementById('chatInput');
+const chatSendBtn = document.getElementById('chatSendBtn');
+const chatImageInput = document.getElementById('chatImageInput');
+let pendingImageData = null;
+
+function appendChatMessage(role, content, imageData = null) {
+  const div = document.createElement('div');
+  div.className = `chat-msg ${role}`;
+
+  const label = document.createElement('div');
+  label.className = 'role-label';
+  label.textContent = role === 'user' ? 'You' : 'Assistant';
+
+  const body = document.createElement('div');
+  body.textContent = content;
+
+  div.appendChild(label);
+  div.appendChild(body);
+
+  if (imageData) {
+    const img = document.createElement('img');
+    img.src = imageData;
+    div.appendChild(img);
+  }
+
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+chatImageInput.addEventListener('change', () => {
+  const file = chatImageInput.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    pendingImageData = e.target.result;
+    appendChatMessage('user', '[上传图片]', pendingImageData);
+  };
+  reader.readAsDataURL(file);
+  chatImageInput.value = '';
+});
+
+async function sendChatMessage() {
+  const text = chatInput.value.trim();
+  if (!text && !pendingImageData) return;
+
+  const messages = [];
+
+  // Build user message
+  const userContent = [];
+  if (text) userContent.push({ type: 'text', text });
+  if (pendingImageData) {
+    userContent.push({ type: 'image_url', image_url: { url: pendingImageData } });
+  }
+
+  // Try to get existing conversation history from chat box
+  const existingMessages = [];
+  const msgElements = chatBox.querySelectorAll('.chat-msg');
+  for (const el of msgElements) {
+    const role = el.classList.contains('user') ? 'user' : 'assistant';
+    const textDiv = el.querySelector('div:last-child');
+    const img = el.querySelector('img');
+    if (!textDiv) continue;
+    const content = textDiv.textContent;
+    if (role === 'user' && content === '[上传图片]' && img) {
+      existingMessages.push({
+        role: 'user',
+        content: [{ type: 'image_url', image_url: { url: img.src } }]
+      });
+    } else if (role === 'user') {
+      existingMessages.push({ role: 'user', content });
+    } else if (role === 'assistant') {
+      existingMessages.push({ role: 'assistant', content });
+    }
+  }
+
+  // If we have existing conversation, add new message; otherwise start fresh
+  if (existingMessages.length > 1) {
+    messages.push(...existingMessages);
+  }
+  messages.push({ role: 'user', content: userContent.length === 1 && text ? text : userContent });
+
+  // Show user message in chat
+  if (text) appendChatMessage('user', text);
+  pendingImageData = null;
+
+  // Show loading
+  const loadingDiv = document.createElement('div');
+  loadingDiv.className = 'chat-msg assistant';
+  loadingDiv.innerHTML = '<div class="role-label">Assistant</div><div>⏳ 思考中…</div>';
+  chatBox.appendChild(loadingDiv);
+  chatBox.scrollTop = chatBox.scrollHeight;
+
+  chatInput.value = '';
+  chatSendBtn.disabled = true;
+
+  try {
+    const resp = await fetch(`${API_BASE}/v1/chat/completions`, {
+      method: 'POST',
+      headers: apiHeaders(),
+      body: JSON.stringify({
+        model: configuredModel('text', 'sensenova-6.8-flash-lite'),
+        messages: messages,
+        temperature: 0.7,
+        max_tokens: 4096,
+        stream: false,
+      }),
+    });
+
+    const data = await resp.json();
+    loadingDiv.remove();
+
+    if (resp.ok) {
+      const reply = data.choices?.[0]?.message?.content || '(空响应)';
+      appendChatMessage('assistant', reply);
+    } else {
+      const errMsg = data.error?.message || `HTTP ${resp.status}`;
+      appendChatMessage('assistant', `❌ ${errMsg}`);
+    }
+  } catch (err) {
+    loadingDiv.remove();
+    appendChatMessage('assistant', `❌ 请求失败: ${err.message}`);
+  } finally {
+    chatSendBtn.disabled = false;
+    chatInput.focus();
+  }
+}
+
+chatSendBtn.addEventListener('click', sendChatMessage);
+chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendChatMessage();
+  }
+});
+
+// ═══════════════════════════════════════════════════════════
+//  TAB 2: IMAGE GENERATION
+// ═══════════════════════════════════════════════════════════
+
+document.getElementById('imgGenBtn').addEventListener('click', async () => {
+  const prompt = document.getElementById('imgPrompt').value.trim();
+  const size = document.getElementById('imgSize').value;
+  const resultEl = document.getElementById('imgResult');
+
+  if (!prompt) {
+    setStatus(resultEl, '请输入提示词', 'error');
+    return;
+  }
+
+  await proxyConfigPromise;
+  const model = configuredModel('image');
+  if (!model) {
+    setStatus(resultEl, 'Worker 未配置 AI_IMAGE_MODEL，无法测试图片生成', 'error');
+    return;
+  }
+
+  setLoading(resultEl, '生成图片中…');
+
+  // Read uploaded images
+  const imgFiles = [
+    document.getElementById('imgFile1').files[0],
+    document.getElementById('imgFile2').files[0],
+  ].filter(Boolean);
+
+  let payload = {
+    model: model,
+    prompt: prompt,
+    size: size,
+  };
+
+  if (imgFiles.length > 0) {
+    const images = await Promise.all(imgFiles.map(f => fileToBase64(f)));
+    payload.extra_body = { image: images };
+  }
+
+  try {
+    const resp = await fetch(`${API_BASE}/v1/images/generations`, {
+      method: 'POST',
+      headers: apiHeaders(),
+      body: JSON.stringify(payload),
+    });
+
+    const data = await resp.json();
+
+    if (resp.ok) {
+      const imgUrl = data.data?.[0]?.url;
+      if (imgUrl) {
+        const img = document.createElement('img');
+        img.src = imgUrl;
+        img.style.maxWidth = '100%';
+        img.style.borderRadius = '8px';
+
+        const status = document.createElement('div');
+        status.className = 'status success';
+        status.textContent = '✅ 生成成功';
+
+        resultEl.replaceChildren(img, status);
+      } else {
+        setStatus(resultEl, '响应中没有图片 URL', 'error');
+      }
+    } else {
+      const errMsg = data.error?.message || `HTTP ${resp.status}`;
+      setStatus(resultEl, `❌ ${errMsg}`, 'error');
+    }
+  } catch (err) {
+    setStatus(resultEl, `❌ 请求失败: ${err.message}`, 'error');
+  }
+});
+
+// ═══════════════════════════════════════════════════════════
+//  TAB 3: VIDEO GENERATION
+// ═══════════════════════════════════════════════════════════
+
+// Toggle image upload section based on mode
+document.getElementById('vidMode').addEventListener('change', (e) => {
+  const mode = e.target.value;
+  const section = document.getElementById('vidImageSection');
+  section.style.display = (mode === 'text-to-video') ? 'none' : 'block';
+});
+document.getElementById('vidMode').dispatchEvent(new Event('change'));
+
+document.getElementById('vidGenBtn').addEventListener('click', async () => {
+  const mode = document.getElementById('vidMode').value;
+  const prompt = document.getElementById('vidPrompt').value.trim();
+  const resultEl = document.getElementById('vidResult');
+  const progressEl = document.getElementById('vidProgress');
+  const statusText = document.getElementById('vidStatusText');
+
+  if (!prompt) {
+    setStatus(resultEl, '请输入视频描述', 'error');
+    return;
+  }
+
+  await proxyConfigPromise;
+  const model = configuredModel('video');
+  if (!model) {
+    setStatus(resultEl, 'Worker 未配置 AI_VIDEO_MODEL（SenseNova 当前未提供视频生成）', 'error');
+    return;
+  }
+
+  setLoading(resultEl, '提交视频任务…');
+  progressEl.classList.remove('active');
+
+  // Read uploaded images
+  const imgFiles = [
+    document.getElementById('vidFile1').files[0],
+    document.getElementById('vidFile2').files[0],
+  ].filter(Boolean);
+
+  // Validate image requirements per mode
+  if (mode === 'image-to-video' && imgFiles.length === 0) {
+    setStatus(resultEl, '图生视频模式需要上传至少 1 张图片', 'error');
+    return;
+  }
+  if ((mode === 'multi-image' || mode === 'keyframes') && imgFiles.length < 2) {
+    setStatus(resultEl, `${mode === 'multi-image' ? '多图视频' : '关键帧动画'}模式需要上传 2 张图片`, 'error');
+    return;
+  }
+
+  let payload = {
+    model: model,
+    prompt: prompt,
+  };
+
+  if (imgFiles.length === 1) {
+    payload.image = await fileToBase64(imgFiles[0]);
+  } else if (imgFiles.length >= 2) {
+    const images = await Promise.all(imgFiles.map(f => fileToBase64(f)));
+    payload.extra_body = { image: images };
+    if (mode === 'keyframes') payload.extra_body.mode = 'keyframes';
+  }
+
+  try {
+    const resp = await fetch(`${API_BASE}/v1/videos`, {
+      method: 'POST',
+      headers: apiHeaders(),
+      body: JSON.stringify(payload),
+    });
+
+    const data = await resp.json();
+
+    if (!resp.ok) {
+      const errMsg = data.error?.message || `HTTP ${resp.status}`;
+      setStatus(resultEl, `❌ ${errMsg}`, 'error');
+      return;
+    }
+
+    const taskId = data.id;
+    if (!taskId) {
+      setStatus(resultEl, `❌ 响应中没有 task ID: ${JSON.stringify(data)}`, 'error');
+      return;
+    }
+
+    setStatus(resultEl, `✅ 任务已提交 (ID: ${taskId})，轮询中…`);
+    progressEl.classList.add('active');
+
+    // Poll for completion
+    let attempts = 0;
+    const maxAttempts = 60; // 5 minutes at 5s intervals
+
+    const poll = async () => {
+      attempts++;
+      statusText.textContent = `轮询第 ${attempts} 次…`;
+
+      try {
+        const pollResp = await fetch(`${API_BASE}/v1/videos/${taskId}`, {
+          headers: apiHeaders(),
+        });
+        const pollData = await pollResp.json();
+
+        const videoStatus = (pollData.status || '').toLowerCase();
+        statusText.textContent = `状态: ${videoStatus} | 进度: ${pollData.progress || 'N/A'}`;
+
+        if (videoStatus === 'completed') {
+          progressEl.classList.remove('active');
+          const videoUrl = pollData.video_url || pollData.url || pollData.data?.[0]?.url;
+          if (videoUrl) {
+            const downloadResp = await fetch(videoUrl);
+            const blob = await downloadResp.blob();
+            const url = URL.createObjectURL(blob);
+
+            const video = document.createElement('video');
+            video.src = url;
+            video.controls = true;
+            video.style.maxWidth = '100%';
+            video.style.borderRadius = '8px';
+            video.style.border = '1px solid #30363d';
+
+            const status = document.createElement('div');
+            status.className = 'status success';
+            status.textContent = '✅ 视频生成成功';
+
+            const small = document.createElement('small');
+            small.textContent = '下载链接 (24h 有效): ';
+
+            const link = document.createElement('a');
+            link.href = videoUrl;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.style.color = '#58a6ff';
+            link.textContent = videoUrl;
+            small.appendChild(link);
+
+            status.appendChild(document.createElement('br'));
+            status.appendChild(small);
+            resultEl.replaceChildren(video, status);
+          } else {
+            setStatus(resultEl, `✅ 任务完成但未找到视频 URL`, 'success');
+          }
+          return;
+        }
+
+        if (videoStatus === 'failed') {
+          progressEl.classList.remove('active');
+          setStatus(resultEl, `❌ 视频生成失败: ${pollData.error || '未知错误'}`, 'error');
+          return;
+        }
+
+        if (attempts < maxAttempts) {
+          setTimeout(poll, 5000);
+        } else {
+          progressEl.classList.remove('active');
+          setStatus(resultEl, `⏰ 轮询超时。任务仍在处理中，Task ID: ${taskId}。稍后可通过 API 查询：GET /api/agnes/v1/videos/${taskId}`, 'error');
+        }
+      } catch (err) {
+        if (attempts < maxAttempts) {
+          setTimeout(poll, 5000);
+        } else {
+          progressEl.classList.remove('active');
+          setStatus(resultEl, `❌ 轮询失败: ${err.message}`, 'error');
+        }
+      }
+    };
+
+    setTimeout(poll, 3000);
+  } catch (err) {
+    setStatus(resultEl, `❌ 请求失败: ${err.message}`, 'error');
+  }
+});
+
+console.log('🎨 Agnes AI Studio loaded. API base:', API_BASE);
+</script>
+</body>
+</html>

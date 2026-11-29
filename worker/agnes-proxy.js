@@ -1,9 +1,8 @@
 /**
- * Agnes AI API Proxy - Cloudflare Worker
+ * AI API Proxy - Cloudflare Worker
  *
- * Proxies requests to apihub.agnes-ai.com with API key injection.
- * Supports: text (Agnes-2.0-Flash), image (agnes-image-2.1-flash),
- *           video (Agnes-Video-V2.0)
+ * 统一代理可配置的上游 AI 服务，默认兼容 OpenAI Chat Completions。
+ * 上游地址、Key、聊天/图片/视频模型均通过 Worker 变量与 Secret 配置。
  *
  * Endpoints:
  *   POST /api/agnes/v1/chat/completions  - Text + vision
@@ -14,7 +13,11 @@
  *   GET  /api/agnes/config                - Proxy config / model list
  */
 
-const AGNES_BASE = 'https://apihub.agnes-ai.com';
+const DEFAULT_UPSTREAM_BASE_URL = 'https://token.sensenova.cn';
+const DEFAULT_PATH_PREFIX = '/v1';
+const DEFAULT_CHAT_MODEL = 'sensenova-6.8-flash-lite';
+const DEFAULT_IMAGE_MODEL = '';
+const DEFAULT_VIDEO_MODEL = '';
 
 // ── CORS headers ────────────────────────────────────────────
 
@@ -22,118 +25,281 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Api-Key',
+  'Access-Control-Expose-Headers': 'Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-Request-Id, CF-Ray',
   'Access-Control-Max-Age': '86400',
 };
+
+const RATE_LIMIT_HEADERS = [
+  ['retry-after', 'Retry-After'],
+  ['x-ratelimit-limit', 'X-RateLimit-Limit'],
+  ['x-ratelimit-remaining', 'X-RateLimit-Remaining'],
+  ['x-ratelimit-reset', 'X-RateLimit-Reset'],
+  ['x-request-id', 'X-Request-Id'],
+  ['cf-ray', 'CF-Ray'],
+];
 
 function corsResponse(status = 204) {
   return new Response(null, { status, headers: CORS_HEADERS });
 }
 
-// ── API key resolution ──────────────────────────────────────
+function jsonResponse(payload, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      ...CORS_HEADERS,
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...extraHeaders,
+    },
+  });
+}
 
-function resolveApiKey(request, env) {
-  // Priority: X-Api-Key header > AGNES_API_KEY secret > AGNES_API_KEY env
-  const headerKey = request.headers.get('X-Api-Key');
-  if (headerKey) return headerKey;
-  if (env.AGNES_API_KEY) return env.AGNES_API_KEY;
-  return null;
+// ── Upstream config ─────────────────────────────────────────
+
+function trimTrailingSlash(value) {
+  return String(value || '').trim().replace(/\/+$/, '');
+}
+
+function normalizePathPrefix(value) {
+  if (value === undefined || value === null) return DEFAULT_PATH_PREFIX;
+  const raw = String(value).trim();
+  if (!raw || raw === '/') return '';
+  return ('/' + raw.replace(/^\/+/, '')).replace(/\/+$/, '');
+}
+
+function getUpstreamConfig(env) {
+  const baseUrl = trimTrailingSlash(env.AI_UPSTREAM_BASE_URL || DEFAULT_UPSTREAM_BASE_URL);
+  const pathPrefix = normalizePathPrefix(env.AI_UPSTREAM_PATH_PREFIX);
+  const apiKey = env.AI_UPSTREAM_API_KEY || env.SENSENOVA_API_KEY || env.AGNES_API_KEY || null;
+  const models = {
+    chat: String(env.AI_CHAT_MODEL || DEFAULT_CHAT_MODEL).trim(),
+    image: String(env.AI_IMAGE_MODEL || DEFAULT_IMAGE_MODEL).trim(),
+    video: String(env.AI_VIDEO_MODEL || DEFAULT_VIDEO_MODEL).trim(),
+  };
+  const allowClientKey = String(env.AI_ALLOW_CLIENT_KEY || '').toLowerCase() === 'true';
+
+  return { baseUrl, pathPrefix, apiKey, models, allowClientKey };
+}
+
+function getBaseUrlError(baseUrl) {
+  try {
+    const parsed = new URL(baseUrl);
+    if (parsed.protocol !== 'https:') return 'AI_UPSTREAM_BASE_URL 必须使用 https://';
+    return null;
+  } catch {
+    return 'AI_UPSTREAM_BASE_URL 不是合法 URL';
+  }
+}
+
+function resolveApiKey(request, config) {
+  if (config.allowClientKey) {
+    const headerKey = request.headers.get('X-Api-Key');
+    if (headerKey) return headerKey;
+  }
+  return config.apiKey;
+}
+
+// ── Upstream URL / endpoint helpers ────────────────────────
+
+function stripApiPrefix(pathname) {
+  return pathname.replace(/^\/api\/agnes/, '') || '/';
+}
+
+function stripVersionPrefix(pathname) {
+  return pathname.replace(/^\/v1(?=\/|$)/, '') || '/';
+}
+
+function buildUpstreamUrl(pathname, config) {
+  const upstreamPath = stripVersionPrefix(stripApiPrefix(pathname));
+  let url = config.baseUrl;
+
+  if (config.pathPrefix && !url.endsWith(config.pathPrefix)) {
+    url += config.pathPrefix;
+  }
+  if (!upstreamPath.startsWith('/')) url += '/';
+
+  return url + upstreamPath;
+}
+
+function getEndpointType(pathname) {
+  const path = stripVersionPrefix(stripApiPrefix(pathname));
+
+  if (path === '/chat/completions') return 'chat';
+  if (path === '/images/generations') return 'image';
+  if (path === '/videos' || path.startsWith('/videos/')) return 'video';
+  return 'other';
+}
+
+function applyModelOverride(body, endpointType, config) {
+  if (!body || endpointType === 'other') {
+    return { body, isStream: false };
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return { body, isStream: false };
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { body, isStream: false };
+  }
+
+  const model = config.models[endpointType];
+  if (model) {
+    parsed.model = model;
+    body = JSON.stringify(parsed);
+  }
+
+  return {
+    body,
+    isStream: endpointType === 'chat' && parsed.stream === true,
+  };
+}
+
+function copyUpstreamHeaders(upstreamResponse, headers) {
+  for (const [source, target] of RATE_LIMIT_HEADERS) {
+    const value = upstreamResponse.headers.get(source);
+    if (value) headers[target] = value;
+  }
+  return headers;
 }
 
 // ── Request proxy ───────────────────────────────────────────
 
 async function proxyRequest(request, pathname, env) {
-  const apiKey = resolveApiKey(request, env);
-  if (!apiKey) {
-    return new Response(
-      JSON.stringify({ error: { message: 'AGNES_API_KEY not configured. Set it as a Worker secret or pass X-Api-Key header.' } }),
-      { status: 401, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } }
-    );
+  const config = getUpstreamConfig(env);
+  const baseUrlError = getBaseUrlError(config.baseUrl);
+  if (baseUrlError) {
+    return jsonResponse({ error: { message: baseUrlError, type: 'configuration_error' } }, 500);
   }
 
-  const targetUrl = AGNES_BASE + pathname;
+  const apiKey = resolveApiKey(request, config);
+  if (!apiKey) {
+    return jsonResponse({
+      error: {
+        message: 'AI_UPSTREAM_API_KEY 未配置。请通过 wrangler secret put AI_UPSTREAM_API_KEY 设置。',
+        type: 'configuration_error',
+      },
+    }, 500);
+  }
 
-  // Build upstream headers
+  const targetUrl = buildUpstreamUrl(pathname, config);
+  const endpointType = getEndpointType(pathname);
+
   const upstreamHeaders = new Headers();
   upstreamHeaders.set('Authorization', `Bearer ${apiKey}`);
-  upstreamHeaders.set('Content-Type', 'application/json');
+  upstreamHeaders.set('User-Agent', 'NodeCrypt-AI-Proxy/1.0');
 
-  // Forward request body (only for POST)
   let body = null;
   if (request.method === 'POST') {
     body = await request.text();
+    upstreamHeaders.set('Content-Type', 'application/json');
   }
 
-  // Determine if we should stream the response (for chat completions)
-  let isStream = false;
-  if (body && pathname === '/chat/completions') {
-    try {
-      const parsed = JSON.parse(body);
-      if (parsed.stream === true) isStream = true;
-    } catch { /* ignore */ }
-  }
+  const applied = applyModelOverride(body, endpointType, config);
+  body = applied.body;
+  const isStream = applied.isStream;
+  upstreamHeaders.set('Accept', isStream ? 'text/event-stream' : 'application/json');
 
-  // Make upstream request
   let upstreamResponse;
   try {
     upstreamResponse = await fetch(targetUrl, {
       method: request.method,
       headers: upstreamHeaders,
-      body: body,
+      body: body || undefined,
     });
   } catch (err) {
-    return new Response(
-      JSON.stringify({ error: { message: `Upstream request failed: ${err.message}` } }),
-      { status: 502, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({
+      error: {
+        message: `上游请求失败: ${err.message}`,
+        type: 'upstream_error',
+      },
+    }, 502);
   }
 
   // ── Streaming (SSE) handling ──
-  if (isStream && upstreamResponse.ok) {
+  if (isStream && upstreamResponse.ok && upstreamResponse.body) {
     const { readable, writable } = new TransformStream();
-    upstreamResponse.body.pipeTo(writable);
+    upstreamResponse.body.pipeTo(writable).catch(() => {});
+
     return new Response(readable, {
       status: upstreamResponse.status,
-      headers: {
+      headers: copyUpstreamHeaders(upstreamResponse, {
         ...CORS_HEADERS,
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        Connection: 'keep-alive',
-      },
+        'Content-Type': upstreamResponse.headers.get('Content-Type') || 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        'X-Accel-Buffering': 'no',
+      }),
     });
   }
 
   // ── Regular response ──
   const respBody = await upstreamResponse.text();
-  const contentType = upstreamResponse.headers.get('Content-Type') || 'application/json';
+  const contentType = upstreamResponse.headers.get('Content-Type') || 'application/json; charset=utf-8';
+
+  if (upstreamResponse.status === 429) {
+    const headers = copyUpstreamHeaders(upstreamResponse, {
+      ...CORS_HEADERS,
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    });
+    if (!headers['Retry-After']) headers['Retry-After'] = '60';
+
+    console.warn('AI upstream rate limited', {
+      host: new URL(targetUrl).host,
+      retryAfter: upstreamResponse.headers.get('Retry-After') || null,
+      cfRay: upstreamResponse.headers.get('cf-ray') || null,
+    });
+
+    return new Response(JSON.stringify({
+      error: {
+        message: 'AI 上游限流，请稍后重试。',
+        type: 'rate_limit_error',
+        code: 'UPSTREAM_429',
+      },
+    }), { status: 429, headers });
+  }
+
+  const cacheControl = request.method === 'GET' && endpointType === 'other'
+    ? 'public, max-age=60'
+    : 'no-store';
 
   return new Response(respBody, {
     status: upstreamResponse.status,
-    headers: {
+    headers: copyUpstreamHeaders(upstreamResponse, {
       ...CORS_HEADERS,
       'Content-Type': contentType,
-    },
+      'Cache-Control': cacheControl,
+    }),
   });
 }
 
 // ── Config endpoint ─────────────────────────────────────────
 
-function getConfig() {
-  const config = {
-    title: 'Agnes AI API Proxy',
-    base_url: AGNES_BASE,
-    models: {
-      text: [
-        { id: 'agnes-3.0-flash', name: 'Agnes 3.0 Flash', description: 'Text generation & vision' },
-      ],
-      image: [
-        { id: 'agnes-image-2.5-flash', name: 'Agnes Image 2.5 Flash', description: 'Text-to-image, image-to-image, fusion' },
-      ],
-      video: [
-        { id: 'agnes-video-2.5-flash', name: 'Agnes Video V2.5 flash', description: 'Text-to-video, image-to-video, multi-image, keyframes' },
-      ],
+function getConfig(env) {
+  const config = getUpstreamConfig(env);
+  const baseUrlError = getBaseUrlError(config.baseUrl);
+  let host = '';
+
+  try {
+    host = new URL(config.baseUrl).host;
+  } catch {
+    host = '';
+  }
+
+  const payload = {
+    title: 'AI API Proxy',
+    upstream: {
+      host,
+      path_prefix: config.pathPrefix,
+      configured: !baseUrlError,
     },
-    sizes: {
-      image: ['1024x1024', '1024x768', '768x1024', '1280x720', '720x1280', '1536x1024', '1024x1536'],
+    models: {
+      text: config.models.chat ? [{ id: config.models.chat, name: config.models.chat }] : [],
+      image: config.models.image ? [{ id: config.models.image, name: config.models.image }] : [],
+      video: config.models.video ? [{ id: config.models.video, name: config.models.video }] : [],
     },
     endpoints: {
       chat: '/api/agnes/v1/chat/completions',
@@ -142,10 +308,13 @@ function getConfig() {
       video_poll: '/api/agnes/v1/videos/{id}',
       models: '/api/agnes/v1/models',
     },
+    key_configured: !!config.apiKey,
+    allow_client_key: config.allowClientKey,
   };
-  return new Response(JSON.stringify(config, null, 2), {
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
-  });
+
+  if (baseUrlError) payload.error = baseUrlError;
+
+  return jsonResponse(payload);
 }
 
 // ── Router ──────────────────────────────────────────────────
@@ -158,11 +327,8 @@ export async function handleAgnesRequest(request, env) {
   if (request.method === 'OPTIONS') return corsResponse();
 
   // Config
-  if (path === '/api/agnes/config') return getConfig();
+  if (path === '/api/agnes/config') return getConfig(env);
 
-  // Strip /api/agnes prefix to get upstream path
-  const upstreamPath = path.replace(/^\/api\/agnes/, '') || '/';
-
-  // Proxy everything else to Agnes API
-  return proxyRequest(request, upstreamPath, env);
+  // Proxy everything else to the configured upstream
+  return proxyRequest(request, path, env);
 }

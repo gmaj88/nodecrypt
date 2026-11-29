@@ -37,9 +37,13 @@ export default defineConfig({
 		},
 		// Rollup options
 		// Rollup 选项
-		rollupOptions: {			// Input file
+		rollupOptions: {
+			// Input files
 			// 输入文件
-			input: 'client/index.html',
+			input: {
+				main: 'client/index.html',
+				agnesTest: 'client/agnes-test.html',
+			},
 			// Output options
 			// 输出选项
 			output: {
