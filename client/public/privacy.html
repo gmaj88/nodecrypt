@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1">
+	<title>Channel 隐私政策与用户协议</title>
+	<style>
+		:root { color-scheme: light; }
+		* { box-sizing: border-box; }
+		body { margin: 0; background: #f5f6f8; color: #222; font: 16px/1.75 -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif; }
+		main { max-width: 860px; margin: 0 auto; padding: 24px 18px 64px; }
+		.card { background: #fff; border-radius: 14px; padding: 24px 22px; box-shadow: 0 2px 12px rgba(0,0,0,.05); }
+		h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.4; }
+		h2 { margin: 32px 0 10px; font-size: 19px; }
+		h3 { margin: 22px 0 8px; font-size: 16px; }
+		p { margin: 8px 0; }
+		.meta { color: #888; font-size: 14px; }
+		.note { background: #eef7ff; border-left: 4px solid #30a8f7; padding: 12px 14px; border-radius: 6px; }
+		table { width: 100%; border-collapse: collapse; margin: 12px 0 4px; font-size: 14px; }
+		th, td { border: 1px solid #e5e5e5; padding: 10px; text-align: left; vertical-align: top; }
+		th { background: #fafafa; white-space: nowrap; }
+		code { background: #f2f2f2; border-radius: 4px; padding: 1px 5px; font-size: 13px; }
+		a { color: #1677d2; word-break: break-all; }
+		ul, ol { padding-left: 22px; }
+		li { margin: 4px 0; }
+		.footer { margin-top: 28px; color: #888; font-size: 13px; }
+		@media (max-width: 640px) {
+			main { padding: 12px 10px 48px; }
+			.card { padding: 18px 14px; border-radius: 10px; }
+			table, thead, tbody, tr, th, td { display: block; width: 100%; }
+			thead { display: none; }
+			tr { border: 1px solid #e5e5e5; border-radius: 8px; margin: 10px 0; overflow: hidden; }
+			td { border: 0; border-bottom: 1px solid #eee; }
+			td:last-child { border-bottom: 0; }
+			td::before { content: attr(data-label); display: block; font-weight: bold; color: #666; margin-bottom: 2px; }
+		}
+	</style>
+</head>
+<body>
+	<main>
+		<div class="card">
+			<h1>Channel 隐私政策与用户协议</h1>
+			<p class="meta">最近更新：2026-11-30　|　生效版本：Android 1.1.4 及以上</p>
+			<p class="note">本页同时承载用户协议与隐私政策。首次启动时，应用会先显示系统原生隐私弹窗；只有您点击“阅读并同意”后，应用才会初始化推送相关 SDK。点击“不同意并退出”后，应用不会注册推送、不会申请通知权限、不会读取 OAID 等设备标识。</p>
+
+			<h2>一、我们是谁</h2>
+			<p>本应用的运营者为 NodeCrypt 项目运营方（以下简称“我们”），应用名称为 Channel。我们仅提供加密聊天频道接入、消息推送与本地频道管理能力。</p>
+			<p>联系与反馈：请通过项目公开仓库 <a href="https://github.com/shuaiplus/NodeCrypt/issues">https://github.com/shuaiplus/NodeCrypt/issues</a> 提交问题；如涉及个人信息查询、更正、删除或撤回同意，请在标题中注明“隐私请求”。</p>
+
+			<h2>二、用户协议要点</h2>
+			<ol>
+				<li>您应该遵守所在地法律，不利用本应用发送违法、侵权或骚扰内容。</li>
+				<li>频道名称、密码和分享链接由用户自行生成、保管和传播；遗失密码可能导致无法恢复历史会话。</li>
+				<li>本应用提供端到端加密能力，但不对用户自身设备安全、系统木马、截屏或他人持有密码后的行为承担责任。</li>
+				<li>您可以自由选择是否同意本政策；不同意时应用将退出，不会继续初始化第三方 SDK。</li>
+			</ol>
+
+			<h2>三、我们如何处理您的信息</h2>
+			<h3>1. 本地处理的信息</h3>
+			<p>频道名称、房间 hash、昵称、未读状态、推送 CID 和应用设置存储在您的设备本地，用于展示频道列表、恢复会话状态、接收推送和标注消息来源。您可以随时通过系统设置中的“清除数据”删除这些信息。</p>
+			<h3>2. 网络传输的信息</h3>
+			<p>为实现实时通信，应用需要与 NodeCrypt 服务端建立连接，不可避免地会由网络传输频道 hash、加密消息载荷及连接所必需的网络信息。我们不会向聊天页面内网页传递未加密的房间密码。</p>
+			<h3>3. 推送相关设备信息</h3>
+			<p>仅在您同意本政策后，推送 SDK 才可能处理下列字段，用于生成推送标识、建立长连接、判定目标厂商和投递/统计通知：设备型号、品牌、厂商、系统版本、OAID、Android ID、WLAN 状态与 SSID/BSSID、运营商信息、IP 地址、网络类型、应用包名与版本、应用安装列表、位置相关信息、通知送达/点击事件及推送 CID。部分字段仅在对应设备、系统版本、厂商通道或权限条件满足时才会被 SDK 读取。</p>
+			<h3>4. 我们不主动申请或使用的权限</h3>
+			<p>本应用自身不主动申请通讯录、通话记录、日历、短信、本机电话号码、照片、音视频文件、精确定位权限。聊天页面可能按网页能力预申请麦克风/摄像头运行时权限，相关权限由您在使用时通过系统弹窗决定。</p>
+
+			<h2 id="sdk">四、第三方 SDK 清单</h2>
+			<p>以下 SDK 由本应用集成。下表逐项列明处理目的、方式和范围，不使用“等”概括：</p>
+			<table>
+				<thead>
+					<tr><th>SDK / 包名</th><th>处理目的</th><th>处理方式与范围</th><th>官方政策</th></tr>
+				</thead>
+				<tbody>
+					<tr>
+						<td data-label="SDK / 包名">uni-app / uniPush 原生框架<br><code>io.dcloud</code></td>
+						<td data-label="处理目的">应用运行、页面渲染、本地存储、原生能力桥接、推送能力调度</td>
+						<td data-label="处理方式与范围">在应用进程内本地处理设备品牌、型号、系统版本、语言、分辨率、应用版本、网络类型；推送相关字段仅在您同意后交由下方推送 SDK 处理</td>
+						<td data-label="官方政策"><a href="https://dcloud.io/license/appprivacy.html">DCloud App 隐私政策</a></td>
+					</tr>
+					<tr>
+						<td data-label="SDK / 包名">个推消息推送 SDK<br><code>com.igexin</code> / <code>com.getui</code></td>
+						<td data-label="处理目的">生成 CID、建立厂商/网络推送连接、投递通知、统计送达与点击</td>
+						<td data-label="处理方式与范围">同意后初始化；处理设备平台、厂商、品牌、型号、系统版本、语言、时区、分辨率、OAID、Android ID、WLAN 连接信息、运营商信息、DHCP 信息、IP 地址、网络类型、应用包名/版本/安装列表、位置相关信息、通知送达/点击记录；具体字段受设备、系统版本、厂商通道和权限条件约束</td>
+						<td data-label="官方政策"><a href="https://docs.getui.com/privacy">个推隐私政策</a>；<a href="https://docs.getui.com/compliance/">合规指南</a></td>
+					</tr>
+					<tr>
+						<td data-label="SDK / 包名">MSA OAID SDK</td>
+						<td data-label="处理目的">在支持 OAID 的设备上获取匿名设备标识，替代不可用的 IMEI，用于推送标识生成</td>
+						<td data-label="处理方式与范围">同意后调用；读取设备厂商、品牌、型号、系统版本、应用包名及 OAID；应用不向第三方上传 IMEI、IMSI、SUPI 或 SUCI</td>
+						<td data-label="官方政策"><a href="http://www.msa-alliance.cn/col.jsp?id=122">移动安全联盟 OAID 说明</a></td>
+					</tr>
+					<tr>
+						<td data-label="SDK / 包名">华为 HMS Push<br><code>com.huawei.hms</code></td>
+						<td data-label="处理目的">华为设备厂商通道推送、通知送达与点击统计</td>
+						<td data-label="处理方式与范围">仅在华为设备且您同意后初始化；处理设备信息、匿名设备标识符 OAID/AAID、应用标识、网络信息、通知送达/点击记录及必要的推送消息内容</td>
+						<td data-label="官方政策"><a href="https://developer.huawei.com/consumer/cn/doc/development/HMSCore-Guides/privacy-statement-0000001050042021">华为 HMS 隐私声明</a></td>
+					</tr>
+				</tbody>
+			</table>
+			<p class="meta">说明：个推会根据设备类型选择小米、vivo、OPPO、荣耀等厂商通道能力；相关厂商通道由个推 SDK 按其官方规则调度，应用侧不单独向这些厂商上传频道名、房间密码或聊天明文。</p>
+
+			<h2>五、我们如何保护信息</h2>
+			<ul>
+				<li>聊天消息在应用侧加密后传输；推送通知正文不包含消息明文，仅含频道 hash 标记与提示文案。</li>
+				<li>房间名和密码不上传服务端明文；服务端按房间 hash 进行消息路由。</li>
+				<li>应用不使用第三方统计、埋点或广告 SDK，不在本页加载任何脚本、字体或远端分析资源。</li>
+			</ul>
+
+			<h2>六、您的权利</h2>
+			<ul>
+				<li><strong>查阅与更正：</strong>本地频道、昵称等数据可在应用内查看并修改。</li>
+				<li><strong>删除：</strong>可通过系统设置 → 应用 → Channel → 存储 → 清除数据，删除本机频道列表、未读记录与推送 CID。</li>
+				<li><strong>撤回同意：</strong>清除应用数据会重置原生隐私同意状态并退出推送链路；再次启动时可重新选择是否同意。</li>
+				<li><strong>注销：</strong>本应用不要求注册账号，无需注销。</li>
+			</ul>
+
+			<h2>七、政策更新</h2>
+			<p>若新增 SDK、变更处理目的或扩大处理范围，我们会在应用内更新本政策并重新征求同意。历史版本以应用内原生隐私弹窗展示的内容为准。</p>
+
+			<p class="footer">NodeCrypt 项目运营方 · Channel</p>
+		</div>
+	</main>
+</body>
+</html>
